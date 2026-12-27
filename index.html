@@ -121,6 +121,7 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden antialiased">
+  <div id="hnk-loading" style="position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:#F9F9F9;color:#2C4C3B;font:700 20px sans-serif">HNK SHOP · Đang tải…</div>
 
   <!-- TOP MARQUEE ANNOUNCEMENT -->
   <div id="marquee-bar" class="w-full overflow-hidden py-2 text-xs sm:text-sm font-medium tracking-wide text-white relative z-40" style="background-color: var(--hnk-accent-2);">
@@ -508,6 +509,12 @@
           const { id, ...settings } = catalog.find(r => r.kind === 'settings').data;
           state.settings = settings;
           Object.keys(snap).filter(k => k.startsWith('catalog/')).forEach(k => delete snap[k]);
+          // nhớ sản phẩm và giao diện để lần mở sau hiện đúng ngay
+          try {
+            const cache = { settings };
+            KINDS.filter(k => k !== 'settings').forEach(k => cache[k] = state[k]);
+            localStorage.setItem('hnk_catalog_cache', JSON.stringify(encodeImages(cache)));
+          } catch (e) {}
         }
       }
       const all = profiles.map(r => ({ ...r.data, id: r.id, role: r.role, staffRole: r.staff_role, suspended: r.suspended }));
@@ -741,6 +748,14 @@
     let state = loadState();
     Object.assign(state, { users: [], staff: [], orders: [], inbox: [], chatThreads: [], blogPosts: [], currentUserId: null, isAdminSession: false });
     try { state.theme = localStorage.getItem('hnk_theme') || state.theme; } catch (e) {}
+    let hasCache = false;
+    try {
+      const cache = JSON.parse(localStorage.getItem('hnk_catalog_cache'), decodeImage);
+      if (cache) { Object.assign(state, cache); hasCache = true; }
+    } catch (e) {}
+    // khách mới: che trang đến khi tải xong, tối đa 8 giây
+    function hideLoading() { const el = document.getElementById('hnk-loading'); if (el) el.remove(); }
+    if (hasCache) hideLoading(); else setTimeout(hideLoading, 8000);
 
     // Auto-cleanup policies (7 days delivered orders, 30 days blog posts, 2 days closed chats, 2 months restrictions, 30 days locked deletion)
     function runAutoCleanup() {
@@ -2971,7 +2986,7 @@ Cập nhật lần cuối: ngày 26 tháng 12 năm 2026.`;
     window.addEventListener('DOMContentLoaded', () => {
       render();
       renderChatMessages();
-      initCloud();
+      initCloud().finally(hideLoading);
       setInterval(pullFromSupabase, 10000);
     });
   </script>
